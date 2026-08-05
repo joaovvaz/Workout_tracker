@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Even Breath — workout log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F1F0E6;
+    --panel:#FBFAF5;
+    --ink:#1B2621;
+    --ink-soft:#4B5A54;
+    --line:#D9D4C2;
+    --teal:#1F5A50;
+    --teal-dark:#123E37;
+    --teal-tint:#E1EDE8;
+    --rust:#A2472B;
+    --rust-tint:#F3E3DC;
+    --moss:#5B7B4F;
+    --moss-tint:#E7EEE1;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',sans-serif; font-size:15px; line-height:1.5;
+  }
+  h1,h2,h3{font-family:'Fraunces',serif; font-weight:600; margin:0 0 4px;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  a{color:var(--teal);}
+  button{
+    font-family:'Inter',sans-serif; cursor:pointer; border-radius:8px;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink);
+    padding:8px 14px; font-size:14px;
+  }
+  button:hover{border-color:var(--teal);}
+  button.primary{background:var(--teal); color:#fff; border-color:var(--teal-dark);}
+  button.primary:hover{background:var(--teal-dark);}
+  button.ghost{background:transparent; border-color:transparent; padding:6px 8px;}
+  button.danger{color:var(--rust); border-color:var(--rust-tint);}
+  input, select, textarea{
+    font-family:'IBM Plex Mono',monospace; font-size:14px; padding:8px 10px;
+    border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink);
+    width:100%;
+  }
+  textarea{font-family:'Inter',sans-serif; resize:vertical;}
+  label{font-size:12px; color:var(--ink-soft); display:block; margin-bottom:4px; font-family:'Inter',sans-serif;}
+
+  #app{display:flex; min-height:100vh;}
+  nav#sidebar{
+    width:190px; flex-shrink:0; background:var(--panel); border-right:1px solid var(--line);
+    display:flex; flex-direction:column; padding:20px 12px;
+  }
+  .brand{padding:0 8px 18px; border-bottom:1px solid var(--line); margin-bottom:14px;}
+  .brand h1{font-size:19px;}
+  .brand p{font-size:12px; color:var(--ink-soft); margin:2px 0 0;}
+  .navwave{width:100%; height:22px; margin-top:8px;}
+  .navwave path{stroke:var(--teal); stroke-width:1.6; fill:none;}
+  nav#sidebar .item{
+    padding:10px 12px; border-radius:8px; font-size:14px; color:var(--ink-soft);
+    cursor:pointer; margin-bottom:2px; border-left:2px solid transparent;
+  }
+  nav#sidebar .item:hover{background:var(--teal-tint); color:var(--ink);}
+  nav#sidebar .item.active{background:var(--teal-tint); color:var(--teal-dark); border-left-color:var(--teal); font-weight:500;}
+  main{flex:1; padding:28px 32px; max-width:900px;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px; margin-bottom:16px;}
+  .row{display:flex; gap:12px; flex-wrap:wrap;}
+  .row > *{flex:1; min-width:110px;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  .hint{font-size:12px; color:var(--ink-soft); margin-top:4px;}
+  .pill{display:inline-block; padding:2px 10px; border-radius:20px; font-size:12px; font-weight:500;}
+  .pill.teal{background:var(--teal-tint); color:var(--teal-dark);}
+  .pill.rust{background:var(--rust-tint); color:var(--rust);}
+  .pill.moss{background:var(--moss-tint); color:var(--moss);}
+
+  .exrow{border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:10px; background:#fff;}
+  .exrow .exname{font-weight:500; margin-bottom:8px; display:flex; justify-content:space-between; align-items:baseline;}
+  .setline{display:grid; grid-template-columns:28px 1fr 1fr 1fr auto; gap:8px; align-items:center; margin-bottom:6px;}
+  .setline .setno{font-size:12px; color:var(--ink-soft); text-align:center;}
+  .setline input[type=checkbox]{width:18px; height:18px; margin:0;}
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; color:var(--ink-soft); font-weight:500; padding:8px 10px; border-bottom:1px solid var(--line); font-size:12px;}
+  td{padding:8px 10px; border-bottom:1px solid var(--line);}
+  tr:hover td{background:var(--teal-tint);}
+
+  .waveDivider{width:100%; height:16px; margin:18px 0;}
+  .waveDivider path{stroke:var(--line); stroke-width:1.4; fill:none;}
+
+  #pacerOverlay{
+    position:fixed; inset:0; background:rgba(27,38,33,0.92); display:none;
+    align-items:center; justify-content:center; flex-direction:column; z-index:50; color:#fff;
+  }
+  #pacerOverlay.show{display:flex;}
+  #pacerCircle{
+    width:140px; height:140px; border-radius:50%; background:var(--teal);
+    transition:transform 1.9s ease-in-out; transform:scale(0.6);
+    display:flex; align-items:center; justify-content:center; font-family:'Fraunces',serif; font-size:20px;
+  }
+  #pacerLabel{margin-top:24px; font-size:14px; color:#D9D4C2;}
+  #pacerStats{margin-top:6px; font-size:12px; color:#9BA8A1; font-family:'IBM Plex Mono',monospace;}
+
+  .statusdot{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px;}
+  .statusdot.off{background:var(--line);}
+  .statusdot.on{background:var(--moss);}
+  .statusdot.err{background:var(--rust);}
+
+  @media(max-width:760px){
+    #app{flex-direction:column;}
+    nav#sidebar{
+      width:100%; flex-direction:row; overflow-x:auto; border-right:none; border-bottom:1px solid var(--line);
+      padding:10px; order:2; position:sticky; bottom:0; top:auto;
+    }
+    .brand{display:none;}
+    nav#sidebar .item{white-space:nowrap; border-left:none; border-bottom:2px solid transparent;}
+    nav#sidebar .item.active{border-left:none; border-bottom-color:var(--teal);}
+    main{padding:18px; order:1; max-width:100%;}
+    .grid2{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <nav id="sidebar">
+    <div class="brand">
+      <h1>Even breath</h1>
+      <p>Strength + conditioning log</p>
+      <svg class="navwave" viewBox="0 0 160 22"><path id="brandWavePath" d="M0,11 Q10,1 20,11 T40,11 T60,11 T80,11 T100,11 T120,11 T140,11 T160,11"/></svg>
+    </div>
+    <div class="item active" data-view="today">Today</div>
+    <div class="item" data-view="history">History</div>
+    <div class="item" data-view="progress">Progress</div>
+    <div class="item" data-view="plan">Plan</div>
+    <div class="item" data-view="settings">Settings</div>
+  </nav>
+
+  <main>
+
+    <section class="view active" data-view="today" id="view-today"></section>
+    <section class="view" data-view="history" id="view-history"></section>
+    <section class="view" data-view="progress" id="view-progress"></section>
+    <section class="view" data-view="plan" id="view-plan"></section>
+    <section class="view" data-view="settings" id="view-settings"></section>
+
+  </main>
+</div>
+
+<div id="pacerOverlay">
+  <div id="pacerCircle">breathe</div>
+  <div id="pacerLabel">Ready</div>
+  <div id="pacerStats">0 cycles · 0:00</div>
+  <div style="margin-top:26px;">
+    <button id="pacerStop" style="background:transparent; border-color:#4B5A54; color:#fff;">End session</button>
+  </div>
+</div>
+
+<script>
+/* ---------- default plan template ---------- */
+const DEFAULT_TEMPLATES = {
+  1: { title:"Lower body + core", conditioning:false, exercises:[
+    {name:"Goblet squat", sets:3, reps:10, weight:20},
+    {name:"Romanian deadlift", sets:3, reps:10, weight:15},
+    {name:"Bulgarian split squat", sets:3, reps:8, weight:10},
+    {name:"Band lateral walk", sets:2, reps:15, weight:0},
+    {name:"Dead bug", sets:3, reps:10, weight:0},
+    {name:"Plank (seconds)", sets:3, reps:35, weight:0}
+  ]},
+  2: { title:"Breathing conditioning circuit", conditioning:true, exercises:[
+    {name:"Band row", sets:3, reps:30, weight:0},
+    {name:"Step-up (band or bw)", sets:3, reps:30, weight:0},
+    {name:"Standing band overhead press", sets:3, reps:30, weight:0},
+    {name:"Wall sit hold (seconds)", sets:3, reps:30, weight:0}
+  ]},
+  3: { title:"Upper body support", conditioning:false, exercises:[
+    {name:"DB bench press", sets:3, reps:10, weight:20},
+    {name:"1-arm DB row", sets:3, reps:10, weight:20},
+    {name:"DB shoulder press", sets:3, reps:10, weight:12},
+    {name:"Band pull-apart", sets:2, reps:15, weight:0},
+    {name:"DB curl", sets:2, reps:10, weight:12},
+    {name:"Bench dip", sets:2, reps:10, weight:0}
+  ]},
+  4: { title:"Legs + core + conditioning", conditioning:false, exercises:[
+    {name:"Walking lunge", sets:3, reps:10, weight:15},
+    {name:"Step-up on bench", sets:3, reps:10, weight:15},
+    {name:"Single-leg RDL", sets:3, reps:8, weight:10},
+    {name:"Plank with shoulder tap", sets:3, reps:10, weight:0}
+  ]}
+};
+
+/* ---------- state ---------- */
+let STATE = {
+  settings:{ url:"", token:"", athlete:"" },
+  templates: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)),
+  sessions: []
+};
+let syncTimer = null;
+let cloudStatus = "off";
+
+function loadLocal(){
+  try{
+    const raw = localStorage.getItem("evenbreath_state");
+    if(raw){ STATE = JSON.parse(raw); }
+  }catch(e){ console.error("local load failed", e); }
+}
+function saveLocal(){
+  localStorage.setItem("evenbreath_state", JSON.stringify(STATE));
+}
+function saveState(){
+  saveLocal();
+  if(STATE.settings.url && STATE.settings.token){
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(pushToCloud, 600);
+  }
+}
+async function pushToCloud(){
+  if(!STATE.settings.url || !STATE.settings.token) return;
+  setCloudStatus("saving");
+  try{
+    const res = await fetch(STATE.settings.url, {
+      method:"POST",
+      body: JSON.stringify({ token: STATE.settings.token, data: STATE })
+    });
+    const j = await res.json();
+    if(j && j.ok){ setCloudStatus("on"); } else { setCloudStatus("err"); }
+  }catch(e){ setCloudStatus("err"); console.error(e); }
+}
+async function pullFromCloud(){
+  if(!STATE.settings.url || !STATE.settings.token) return;
+  setCloudStatus("saving");
+  try{
+    const res = await fetch(STATE.settings.url + "?token=" + encodeURIComponent(STATE.settings.token));
+    const j = await res.json();
+    if(j && j.data && j.data.sessions){
+      const keepSettings = STATE.settings;
+      STATE = j.data;
+      STATE.settings = keepSettings;
+      saveLocal();
+      setCloudStatus("on");
+      renderAll();
+    } else {
+      setCloudStatus("on");
+    }
+  }catch(e){ setCloudStatus("err"); console.error(e); }
+}
+function setCloudStatus(s){
+  cloudStatus = s;
+  renderSettings();
+}
+
+/* ---------- helpers ---------- */
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function fmtDate(iso){
+  const d = new Date(iso+"T00:00:00");
+  return d.toLocaleDateString(undefined,{month:"short", day:"numeric", year:"numeric"});
+}
+function nextDayId(){
+  if(!STATE.sessions.length) return 1;
+  const last = STATE.sessions[STATE.sessions.length-1];
+  const n = parseInt(last.dayId,10);
+  return n>=4 ? 1 : n+1;
+}
+function lastSessionsForDay(dayId, n){
+  return STATE.sessions.filter(s=>String(s.dayId)===String(dayId))
+    .sort((a,b)=> a.date < b.date ? 1 : -1).slice(0,n);
+}
+function exerciseHistory(name){
+  const out = [];
+  STATE.sessions.slice().sort((a,b)=> a.date<b.date?-1:1).forEach(s=>{
+    const ex = s.exercises.find(e=>e.name===name);
+    if(ex){
+      const topWeight = Math.max(0, ...ex.sets.map(st=>st.weight||0));
+      out.push({date:s.date, weight:topWeight});
+    }
+  });
+  return out;
+}
+function allExerciseNames(){
+  const set = new Set();
+  Object.values(STATE.templates).forEach(t=>t.exercises.forEach(e=>set.add(e.name)));
+  STATE.sessions.forEach(s=>s.exercises.forEach(e=>set.add(e.name)));
+  return Array.from(set);
+}
+
+/* ---------- progression suggestion ---------- */
+function checkProgression(dayId, savedExercises){
+  const prior = lastSessionsForDay(dayId, 3); // includes the one just saved as [0]
+  const history = prior.slice(1,3); // previous 2 before this one
+  if(history.length < 2) return [];
+  const suggestions = [];
+  savedExercises.forEach(ex=>{
+    if(ex.weight===0 && ex.sets.every(s=>!s.weight)) return; // bodyweight/band exercise, skip
+    const completedNow = ex.sets.every(s=>s.completed && s.reps >= (ex.targetReps||0));
+    if(!completedNow) return;
+    const bothPriorGood = history.every(sess=>{
+      const match = sess.exercises.find(e=>e.name===ex.name);
+      return match && match.sets.every(s=>s.completed && s.reps >= (match.targetReps||0));
+    });
+    if(bothPriorGood){
+      const isLower = /squat|deadlift|lunge|rdl|split/i.test(ex.name);
+      const bump = isLower ? 5 : 2.5;
+      suggestions.push(ex.name + ": try +"+bump+" lbs next time");
+    }
+  });
+  return suggestions;
+}
+
+/* ---------- breathing pacer ---------- */
+let pacerInterval=null, pacerCycles=0, pacerSeconds=0, pacerPhase="in";
+function startPacer(){
+  pacerCycles=0; pacerSeconds=0; pacerPhase="in";
+  document.getElementById("pacerOverlay").classList.add("show");
+  runPacerPhase();
+  pacerInterval = setInterval(()=>{ pacerSeconds++; updatePacerStats(); }, 1000);
+}
+function runPacerPhase(){
+  const circle = document.getElementById("pacerCircle");
+  const label = document.getElementById("pacerLabel");
+  if(pacerPhase==="in"){
+    circle.style.transform="scale(1)";
+    circle.textContent="in";
+    label.textContent="Inhale through the nose";
+    setTimeout(()=>{ if(pacerInterval){ pacerPhase="out"; runPacerPhase(); } }, 2000);
+  } else {
+    circle.style.transform="scale(0.6)";
+    circle.textContent="out";
+    label.textContent="Exhale through pursed lips";
+    setTimeout(()=>{ if(pacerInterval){ pacerCycles++; pacerPhase="in"; runPacerPhase(); updatePacerStats(); } }, 4000);
+  }
+}
+function updatePacerStats(){
+  const m = Math.floor(pacerSeconds/60), s = pacerSeconds%60;
+  document.getElementById("pacerStats").textContent = pacerCycles+" cycles · "+m+":"+String(s).padStart(2,"0");
+}
+function stopPacer(){
+  clearInterval(pacerInterval); pacerInterval=null;
+  document.getElementById("pacerOverlay").classList.remove("show");
+}
+document.getElementById("pacerStop").addEventListener("click", stopPacer);
+
+/* ---------- rendering: Today ---------- */
+let activeDayId = null;
+let activeSession = null;
+
+function buildActiveSession(dayId){
+  const tmpl = STATE.templates[dayId];
+  activeDayId = dayId;
+  activeSession = {
+    id: uid(), date: todayISO(), dayId: dayId, durationMin: 30, rpe: 5, breathScore: 3, notes:"",
+    exercises: tmpl.exercises.map(e=>({
+      name:e.name, targetReps:e.reps,
+      sets: Array.from({length:e.sets}, ()=>({weight:e.weight||0, reps:e.reps, completed:false}))
+    }))
+  };
+  renderToday();
+}
+
+function renderToday(){
+  const el = document.getElementById("view-today");
+  if(!activeDayId){ buildActiveSession(nextDayId()); return; }
+  const tmpl = STATE.templates[activeDayId];
+  let html = "";
+  html += `<h2>Today</h2><p class="hint">Suggested next day, based on your last session.</p>`;
+  html += `<div class="card">`;
+  html += `<div class="row" style="align-items:flex-end;">`;
+  html += `<div><label>Day</label><select id="daySelect">`;
+  [1,2,3,4].forEach(d=>{
+    html += `<option value="${d}" ${d==activeDayId?"selected":""}>Day ${d} · ${STATE.templates[d].title}</option>`;
+  });
+  html += `</select></div>`;
+  html += `<div><label>Date</label><input type="date" id="sessDate" value="${activeSession.date}"></div>`;
+  html += `<div><label>Duration (min)</label><input type="number" id="sessDuration" value="${activeSession.durationMin}"></div>`;
+  html += `</div>`;
+  if(tmpl.conditioning){
+    html += `<div style="margin-top:12px;"><button id="openPacer">Open breathing pacer</button> <span class="hint">Use between rounds — talk test: back off if you can't speak in short sentences.</span></div>`;
+  }
+  html += `</div>`;
+
+  activeSession.exercises.forEach((ex, i)=>{
+    html += `<div class="exrow" data-exname="${ex.name}">`;
+    html += `<div class="exname"><span>${ex.name}</span><span class="pill teal">target ${ex.targetReps} reps</span></div>`;
+    ex.sets.forEach((s, si)=>{
+      html += `<div class="setline" data-exi="${i}" data-seti="${si}">`;
+      html += `<div class="setno">${si+1}</div>`;
+      html += `<input type="number" class="weightInput" value="${s.weight}" placeholder="lbs">`;
+      html += `<input type="number" class="repsInput" value="${s.reps}" placeholder="reps">`;
+      html += `<div class="hint">of ${ex.targetReps}</div>`;
+      html += `<input type="checkbox" class="doneCheck" ${s.completed?"checked":""} title="set completed">`;
+      html += `</div>`;
+    });
+    html += `</div>`;
+  });
+
+  html += `<div class="card">`;
+  html += `<div class="grid2">`;
+  html += `<div><label>Effort (RPE 1-10)</label><input type="number" id="rpeInput" min="1" max="10" value="${activeSession.rpe}"></div>`;
+  html += `<div><label>Breathing (1 = easy talk, 5 = had to stop)</label><input type="number" id="breathInput" min="1" max="5" value="${activeSession.breathScore}"></div>`;
+  html += `</div>`;
+  html += `<label style="margin-top:10px;">Notes</label><textarea id="notesInput" rows="2">${activeSession.notes}</textarea>`;
+  html += `</div>`;
+
+  html += `<button class="primary" id="saveSession">Save session</button>`;
+  html += `<div id="progressionNote" style="margin-top:12px;"></div>`;
+
+  el.innerHTML = html;
+
+  document.getElementById("daySelect").addEventListener("change", e=>{ buildActiveSession(parseInt(e.target.value,10)); });
+  document.getElementById("sessDate").addEventListener("change", e=>{ activeSession.date = e.target.value; });
+  document.getElementById("sessDuration").addEventListener("change", e=>{ activeSession.durationMin = parseInt(e.target.value,10)||30; });
+  document.getElementById("rpeInput").addEventListener("change", e=>{ activeSession.rpe = parseInt(e.target.value,10)||5; });
+  document.getElementById("breathInput").addEventListener("change", e=>{ activeSession.breathScore = parseInt(e.target.value,10)||3; });
+  document.getElementById("notesInput").addEventListener("change", e=>{ activeSession.notes = e.target.value; });
+  const pacerBtn = document.getElementById("openPacer");
+  if(pacerBtn) pacerBtn.addEventListener("click", startPacer);
+
+  el.querySelectorAll(".setline").forEach(row=>{
+    const exi = parseInt(row.dataset.exi,10), seti = parseInt(row.dataset.seti,10);
+    row.querySelector(".weightInput").addEventListener("change", e=>{ activeSession.exercises[exi].sets[seti].weight = parseFloat(e.target.value)||0; });
+    row.querySelector(".repsInput").addEventListener("change", e=>{ activeSession.exercises[exi].sets[seti].reps = parseInt(e.target.value,10)||0; });
+    row.querySelector(".doneCheck").addEventListener("change", e=>{ activeSession.exercises[exi].sets[seti].completed = e.target.checked; });
+  });
+
+  document.getElementById("saveSession").addEventListener("click", ()=>{
+    STATE.sessions.push(JSON.parse(JSON.stringify(activeSession)));
+    const notes = checkProgression(activeDayId, activeSession.exercises);
+    saveState();
+    const noteEl = document.getElementById("progressionNote");
+    if(notes.length){
+      noteEl.innerHTML = `<div class="card"><strong>Progression suggested</strong><ul>` + notes.map(n=>`<li>${n}</li>`).join("") + `</ul></div>`;
+    } else {
+      noteEl.innerHTML = `<p class="hint">Session saved.</p>`;
+    }
+    activeDayId = null;
+    setTimeout(()=>{ buildActiveSession(nextDayId()); renderHistory(); renderProgress(); }, 1200);
+  });
+}
+
+/* ---------- rendering: History ---------- */
+function renderHistory(){
+  const el = document.getElementById("view-history");
+  let html = `<h2>History</h2>`;
+  if(!STATE.sessions.length){
+    html += `<p class="hint">No sessions logged yet.</p>`;
+  } else {
+    html += `<table><thead><tr><th>Date</th><th>Day</th><th>Duration</th><th>RPE</th><th>Breathing</th><th>Notes</th><th></th></tr></thead><tbody>`;
+    STATE.sessions.slice().sort((a,b)=> a.date<b.date?1:-1).forEach(s=>{
+      html += `<tr><td>${fmtDate(s.date)}</td><td>Day ${s.dayId}</td><td>${s.durationMin} min</td><td>${s.rpe}/10</td><td>${s.breathScore}/5</td><td>${s.notes||""}</td>`;
+      html += `<td><button class="ghost danger ttdel" data-id="${s.id}">Delete</button></td></tr>`;
+    });
+    html += `</tbody></table>`;
+  }
+  el.innerHTML = html;
+  el.querySelectorAll(".ttdel").forEach(b=>{
+    b.addEventListener("click", ()=>{
+      STATE.sessions = STATE.sessions.filter(s=>s.id!==b.dataset.id);
+      saveState(); renderHistory(); renderProgress();
+    });
+  });
+}
+
+/* ---------- rendering: Progress ---------- */
+function renderProgress(){
+  const el = document.getElementById("view-progress");
+  const names = allExerciseNames();
+  let html = `<h2>Progress</h2>`;
+  html += `<div class="card"><label>Exercise</label><select id="exSelect">`;
+  names.forEach(n=> html += `<option value="${n}">${n}</option>`);
+  html += `</select></div><div id="chartHolder"></div>`;
+  el.innerHTML = html;
+  const sel = document.getElementById("exSelect");
+  sel.addEventListener("change", ()=> drawChart(sel.value));
+  if(names.length) drawChart(names[0]);
+}
+function drawChart(name){
+  const holder = document.getElementById("chartHolder");
+  const data = exerciseHistory(name);
+  if(data.length < 1){ holder.innerHTML = `<p class="hint">No logged sets for this exercise yet.</p>`; return; }
+  const w = 760, h = 220, pad = 30;
+  const maxW = Math.max(10, ...data.map(d=>d.weight));
+  const stepX = data.length>1 ? (w-2*pad)/(data.length-1) : 0;
+  let points = data.map((d,i)=>{
+    const x = pad + i*stepX;
+    const y = h - pad - (d.weight/maxW)*(h-2*pad);
+    return x+","+y;
+  }).join(" ");
+  let dots = data.map((d,i)=>{
+    const x = pad + i*stepX;
+    const y = h - pad - (d.weight/maxW)*(h-2*pad);
+    return `<circle cx="${x}" cy="${y}" r="4" fill="#1F5A50"></circle><text x="${x}" y="${y-10}" font-size="11" fill="#4B5A54" text-anchor="middle" font-family="IBM Plex Mono">${d.weight}</text>`;
+  }).join("");
+  holder.innerHTML = `<div class="card"><svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
+    <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#D9D4C2"></line>
+    <polyline points="${points}" fill="none" stroke="#1F5A50" stroke-width="2"></polyline>
+    ${dots}
+  </svg></div>`;
+}
+
+/* ---------- rendering: Plan ---------- */
+function renderPlan(){
+  const el = document.getElementById("view-plan");
+  let html = `<h2>Plan</h2><p class="hint">Edit your four-day rotation. Weight is the starting/default weight; leave 0 for bodyweight or band work.</p>`;
+  [1,2,3,4].forEach(d=>{
+    const t = STATE.templates[d];
+    html += `<div class="card" data-day="${d}">`;
+    html += `<div class="row" style="align-items:flex-end;"><div><label>Day ${d} title</label><input class="titleInput" data-day="${d}" value="${t.title}"></div>`;
+    html += `<div style="max-width:160px;"><label>Conditioning day?</label><select class="condSelect" data-day="${d}"><option value="0" ${!t.conditioning?"selected":""}>No</option><option value="1" ${t.conditioning?"selected":""}>Yes</option></select></div></div>`;
+    t.exercises.forEach((ex, i)=>{
+      html += `<div class="row" style="margin-top:8px;" data-day="${d}" data-idx="${i}">`;
+      html += `<input class="exNameInput" value="${ex.name}" placeholder="Exercise name">`;
+      html += `<input class="exSetsInput" type="number" value="${ex.sets}" placeholder="sets" style="max-width:70px;">`;
+      html += `<input class="exRepsInput" type="number" value="${ex.reps}" placeholder="reps" style="max-width:70px;">`;
+      html += `<input class="exWeightInput" type="number" value="${ex.weight}" placeholder="lbs" style="max-width:80px;">`;
+      html += `<button class="ghost danger exRemove" data-day="${d}" data-idx="${i}">Remove</button>`;
+      html += `</div>`;
+    });
+    html += `<button class="ghost exAdd" data-day="${d}" style="margin-top:10px;">+ Add exercise</button>`;
+    html += `</div>`;
+  });
+  el.innerHTML = html;
+
+  el.querySelectorAll(".titleInput").forEach(inp=> inp.addEventListener("change", e=>{ STATE.templates[e.target.dataset.day].title = e.target.value; saveState(); }));
+  el.querySelectorAll(".condSelect").forEach(sel=> sel.addEventListener("change", e=>{ STATE.templates[e.target.dataset.day].conditioning = e.target.value==="1"; saveState(); }));
+  el.querySelectorAll(".exRemove").forEach(b=> b.addEventListener("click", e=>{
+    const d = e.target.dataset.day, i = parseInt(e.target.dataset.idx,10);
+    STATE.templates[d].exercises.splice(i,1); saveState(); renderPlan();
+  }));
+  el.querySelectorAll(".exAdd").forEach(b=> b.addEventListener("click", e=>{
+    const d = e.target.dataset.day;
+    STATE.templates[d].exercises.push({name:"New exercise", sets:3, reps:10, weight:0});
+    saveState(); renderPlan();
+  }));
+  el.querySelectorAll('[data-idx]').forEach(row=>{
+    if(!row.classList.contains("row")) return;
+    const d = row.dataset.day, i = row.dataset.idx;
+    if(i===undefined) return;
+    const nameInp = row.querySelector(".exNameInput");
+    const setsInp = row.querySelector(".exSetsInput");
+    const repsInp = row.querySelector(".exRepsInput");
+    const weightInp = row.querySelector(".exWeightInput");
+    if(nameInp) nameInp.addEventListener("change", e=>{ STATE.templates[d].exercises[i].name = e.target.value; saveState(); });
+    if(setsInp) setsInp.addEventListener("change", e=>{ STATE.templates[d].exercises[i].sets = parseInt(e.target.value,10)||1; saveState(); });
+    if(repsInp) repsInp.addEventListener("change", e=>{ STATE.templates[d].exercises[i].reps = parseInt(e.target.value,10)||1; saveState(); });
+    if(weightInp) weightInp.addEventListener("change", e=>{ STATE.templates[d].exercises[i].weight = parseFloat(e.target.value)||0; saveState(); });
+  });
+}
+
+/* ---------- rendering: Settings ---------- */
+function renderSettings(){
+  const el = document.getElementById("view-settings");
+  const dotClass = cloudStatus==="on" ? "on" : (cloudStatus==="err" ? "err" : "off");
+  const statusText = cloudStatus==="on" ? "Connected" : (cloudStatus==="err" ? "Connection error" : (cloudStatus==="saving" ? "Syncing…" : "Not connected"));
+  let html = `<h2>Settings</h2>`;
+  html += `<div class="card"><p><span class="statusdot ${dotClass}"></span>${statusText}</p>`;
+  html += `<label>Athlete name</label><input id="athleteInput" value="${STATE.settings.athlete||""}">`;
+  html += `<label style="margin-top:10px;">Apps Script web app URL</label><input id="urlInput" value="${STATE.settings.url||""}" placeholder="https://script.google.com/macros/s/.../exec">`;
+  html += `<label style="margin-top:10px;">Sync token (any private string you choose)</label><input id="tokenInput" value="${STATE.settings.token||""}" placeholder="e.g. joao-evenbreath-2026">`;
+  html += `<div class="row" style="margin-top:12px;"><button class="primary" id="btnConnect">Save and connect</button><button id="btnPull">Pull latest from cloud</button></div>`;
+  html += `<p class="hint" style="margin-top:10px;">Set up the free backend once: create a Google Sheet, open Extensions &gt; Apps Script, paste the Even Breath backend script, deploy as a web app (execute as you, access anyone), and paste the resulting URL above. Use the same URL and token on your phone and laptop to share data between them.</p></div>`;
+  html += `<div class="card"><h3>Backup</h3><div class="row"><button id="btnExport">Export backup (.json)</button><button id="btnImport">Import backup</button></div><input type="file" id="importFile" accept="application/json" style="display:none;"></div>`;
+  el.innerHTML = html;
+
+  document.getElementById("athleteInput").addEventListener("change", e=>{ STATE.settings.athlete = e.target.value; saveLocal(); });
+  document.getElementById("btnConnect").addEventListener("click", ()=>{
+    STATE.settings.url = document.getElementById("urlInput").value.trim();
+    STATE.settings.token = document.getElementById("tokenInput").value.trim();
+    saveLocal();
+    pullFromCloud();
+  });
+  document.getElementById("btnPull").addEventListener("click", pullFromCloud);
+  document.getElementById("btnExport").addEventListener("click", ()=>{
+    const blob = new Blob([JSON.stringify(STATE, null, 2)], {type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "even-breath-backup-"+todayISO()+".json";
+    a.click();
+  });
+  document.getElementById("btnImport").addEventListener("click", ()=> document.getElementById("importFile").click());
+  document.getElementById("importFile").addEventListener("change", e=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const imported = JSON.parse(reader.result);
+        STATE = imported;
+        saveState(); renderAll();
+      }catch(err){ alert("Could not read that file."); }
+    };
+    reader.readAsText(file);
+  });
+}
+
+/* ---------- nav + wave animation ---------- */
+document.querySelectorAll("#sidebar .item").forEach(item=>{
+  item.addEventListener("click", ()=>{
+    document.querySelectorAll("#sidebar .item").forEach(i=>i.classList.remove("active"));
+    item.classList.add("active");
+    document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+    document.querySelector(`.view[data-view="${item.dataset.view}"]`).classList.add("active");
+  });
+});
+
+function animateBrandWave(){
+  const path = document.getElementById("brandWavePath");
+  let t = 0;
+  setInterval(()=>{
+    t += 0.12;
+    const amp = 8 + Math.sin(t*0.6)*3;
+    let d = "M0,11 ";
+    for(let x=0;x<=160;x+=20){
+      const y = 11 + Math.sin((x/20)+t)*amp*0.1;
+      d += (x===0?"":"L")+x+","+y+" ";
+    }
+    path.setAttribute("d", d);
+  }, 200);
+}
+
+function renderAll(){
+  renderToday(); renderHistory(); renderProgress(); renderPlan(); renderSettings();
+}
+
+/* ---------- init ---------- */
+loadLocal();
+buildActiveSession(nextDayId());
+renderHistory();
+renderProgress();
+renderPlan();
+renderSettings();
+animateBrandWave();
+if(STATE.settings.url && STATE.settings.token){ pullFromCloud(); }
+</script>
+</body>
+</html>
