@@ -112,6 +112,20 @@
   #pacerLabel{margin-top:24px; font-size:14px; color:var(--ink-soft);}
   #pacerStats{margin-top:6px; font-size:12px; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace;}
 
+  #restOverlay{
+    position:fixed; inset:0; background:rgba(0,0,0,0.95); display:none;
+    align-items:center; justify-content:center; flex-direction:column; z-index:50; color:#fff;
+  }
+  #restOverlay.show{display:flex;}
+  #restLabel{font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:var(--red);}
+  #restExName{font-family:'Fraunces',serif; font-size:18px; margin-top:6px; color:var(--ink);}
+  #restNumber{font-family:'IBM Plex Mono',monospace; font-size:44px; margin-top:18px; color:var(--ink);}
+  #restTrack{width:220px; height:6px; background:var(--panel-2); border-radius:6px; margin-top:16px; overflow:hidden;}
+  #restBar{height:100%; background:var(--red); width:100%; transition:width 1s linear;}
+
+  .timerRow{display:flex; align-items:center; gap:10px; margin-top:10px;}
+  .timerReadout{font-family:'IBM Plex Mono',monospace; font-size:14px; color:var(--ink-soft);}
+
   .statusdot{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px;}
   .statusdot.off{background:var(--line-strong);}
   .statusdot.on{background:var(--ink);}
@@ -181,6 +195,16 @@
   <div id="pacerStats">0 cycles · 0:00</div>
   <div style="margin-top:26px;">
     <button id="pacerStop" style="background:transparent; border-color:#454545; color:#fff;">End session</button>
+  </div>
+</div>
+
+<div id="restOverlay">
+  <div id="restLabel">Rest</div>
+  <div id="restExName">Exercise</div>
+  <div id="restNumber">0:00</div>
+  <div id="restTrack"><div id="restBar"></div></div>
+  <div style="margin-top:22px;">
+    <button id="restSkip" style="background:transparent; border-color:#454545; color:#fff;">Skip rest</button>
   </div>
 </div>
 
@@ -283,16 +307,23 @@ function saveLocal(){
     showErrorBanner("Couldn't save to this browser's local storage (" + e.message + "). If you opened this file directly (file://), try hosting it via GitHub Pages or a local server instead — some browsers block storage for local files.");
   }
 }
-function showErrorBanner(msg){
+function showBanner(msg, isError){
   let banner = document.getElementById("errBanner");
   if(!banner){
     banner = document.createElement("div");
     banner.id = "errBanner";
-    banner.style.cssText = "position:fixed; top:0; left:0; right:0; background:#E5484D; color:#141414; padding:10px 16px; font-family:Inter,sans-serif; font-size:13px; z-index:100; display:flex; justify-content:space-between; gap:12px;";
     document.body.prepend(banner);
   }
+  const bg = isError ? "#E5484D" : "var(--accent)";
+  const fg = isError ? "#141414" : "var(--accent-ink)";
+  banner.style.cssText = "position:fixed; top:0; left:0; right:0; background:"+bg+"; color:"+fg+"; padding:10px 16px; font-family:Inter,sans-serif; font-size:13px; z-index:100; display:flex; justify-content:space-between; gap:12px;";
   banner.innerHTML = "<span>" + msg + "</span><span style='cursor:pointer;' onclick='this.parentElement.remove()'>dismiss</span>";
+  if(!isError){
+    clearTimeout(window.__bannerTimeout);
+    window.__bannerTimeout = setTimeout(()=>{ if(banner && banner.parentElement) banner.remove(); }, 6000);
+  }
 }
+function showErrorBanner(msg){ showBanner(msg, true); }
 window.addEventListener("error", function(e){
   showErrorBanner("Something broke: " + e.message + " (check the browser console for details).");
 });
@@ -426,16 +457,26 @@ function recoveryScore(exercise){
   const pcts = exercise.muscles.map(m=> muscleStatus(m).pct);
   return pcts.reduce((a,b)=>a+b,0) / pcts.length;
 }
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
 function autoGenerateExercises(){
   const lowerMuscles = ["legs","glutes"];
   const mainPool = EXERCISE_LIBRARY.filter(e=> !e.muscles.every(m=>m==="core"));
   const corePool = EXERCISE_LIBRARY.filter(e=> e.muscles.includes("core"));
 
   function rankByRecovery(list){
-    return list.slice().sort((a,b)=>{
+    return shuffle(list).sort((a,b)=>{
       const scoreDiff = recoveryScore(b) - recoveryScore(a);
-      if(Math.abs(scoreDiff) > 1) return scoreDiff; // more rested first
-      return lastUsedDate(a.name) < lastUsedDate(b.name) ? -1 : 1; // tiebreak: least recently used
+      if(Math.abs(scoreDiff) > 8) return scoreDiff; // a real recovery gap — respect it
+      const da = lastUsedDate(a.name), db = lastUsedDate(b.name);
+      if(da !== db) return da < db ? -1 : 1; // otherwise prefer whichever was used longer ago
+      return 0; // true tie — the pre-shuffle above decides, so this varies each call
     });
   }
 
@@ -455,7 +496,8 @@ function autoGenerateExercises(){
 
   const needsConditioning = daysSinceConditioning() >= CONDITIONING_TARGET_DAYS;
   if(needsConditioning){
-    chosen = [...chosen, ...rankByRecovery(CONDITIONING_POOL).slice(0,2)];
+    const chosenCond = rankByRecovery(CONDITIONING_POOL).filter(e=>!seenNames.has(e.name)).slice(0,2);
+    chosen = [...chosen, ...chosenCond];
   }
 
   const label = "Auto: " + focusLabel + (needsConditioning ? " + breathing circuit" : "");
@@ -506,6 +548,79 @@ function checkProgression(dayId, savedExercises){
   return suggestions;
 }
 
+/* ---------- session stopwatch ---------- */
+let stopwatchSeconds = 0;
+let stopwatchInterval = null;
+let stopwatchRunning = false;
+function formatMMSS(total){
+  const m = Math.floor(total/60), s = total%60;
+  return m+":"+String(s).padStart(2,"0");
+}
+function startStopwatch(){
+  if(stopwatchRunning) return;
+  stopwatchRunning = true;
+  stopwatchInterval = setInterval(()=>{
+    stopwatchSeconds++;
+    const readout = document.getElementById("stopwatchReadout");
+    const durInput = document.getElementById("sessDuration");
+    if(readout) readout.textContent = formatMMSS(stopwatchSeconds) + " elapsed";
+    if(durInput) durInput.value = Math.round(stopwatchSeconds/60);
+  }, 1000);
+  renderToday();
+}
+function stopStopwatch(){
+  clearInterval(stopwatchInterval);
+  stopwatchInterval = null;
+  stopwatchRunning = false;
+}
+function resetStopwatch(){
+  stopStopwatch();
+  stopwatchSeconds = 0;
+}
+
+/* ---------- rest timer ----------
+   Defaults follow current strength-training guidance (evidence generally
+   points to ~2-3 min for compound lifts, ~1-2 min for isolation work,
+   shorter for endurance/circuit-style conditioning), scaled down slightly
+   to fit a 30-45 min home session. */
+function getRestSeconds(name, isConditioning){
+  if(isConditioning) return 40;
+  if(/plank|dead bug|crunch|shoulder tap/i.test(name)) return 45;
+  if(/squat|deadlift|lunge|split|rdl|bridge|step-up|bench press|1-arm db row|band row|shoulder press/i.test(name)) return 120;
+  if(/curl|extension|raise|fly|pull-apart|dip/i.test(name)) return 75;
+  return 90;
+}
+let restInterval = null;
+function startRestTimer(name, seconds){
+  clearInterval(restInterval); restInterval = null;
+  let remaining = seconds;
+  const overlay = document.getElementById("restOverlay");
+  const nameEl = document.getElementById("restExName");
+  const numEl = document.getElementById("restNumber");
+  const barEl = document.getElementById("restBar");
+  nameEl.textContent = name;
+  numEl.textContent = formatMMSS(remaining);
+  barEl.style.width = "100%";
+  overlay.classList.add("show");
+  restInterval = setInterval(()=>{
+    remaining--;
+    if(remaining <= 0){
+      clearInterval(restInterval); restInterval = null;
+      numEl.textContent = "Go";
+      barEl.style.width = "0%";
+      setTimeout(()=>{ overlay.classList.remove("show"); }, 1200);
+      return;
+    }
+    numEl.textContent = formatMMSS(remaining);
+    barEl.style.width = Math.round((remaining/seconds)*100)+"%";
+  }, 1000);
+}
+function clearRestTimer(){
+  clearInterval(restInterval); restInterval = null;
+  const overlay = document.getElementById("restOverlay");
+  if(overlay) overlay.classList.remove("show");
+}
+
 /* ---------- breathing pacer ---------- */
 let pacerInterval=null, pacerCycles=0, pacerSeconds=0, pacerPhase="in";
 function startPacer(){
@@ -538,6 +653,7 @@ function stopPacer(){
   document.getElementById("pacerOverlay").classList.remove("show");
 }
 document.getElementById("pacerStop").addEventListener("click", stopPacer);
+document.getElementById("restSkip").addEventListener("click", clearRestTimer);
 
 /* ---------- rendering: Today ---------- */
 let activeDayId = null;
@@ -565,6 +681,15 @@ function buildAutoSession(){
   buildActiveSession(nextDayId(), gen);
 }
 
+function stopwatchRow(){
+  if(stopwatchRunning){
+    return `<div class="timerRow"><span class="pill neutral">Timer running</span><span class="timerReadout" id="stopwatchReadout">${formatMMSS(stopwatchSeconds)} elapsed</span></div>`;
+  }
+  if(stopwatchSeconds > 0){
+    return `<div class="timerRow"><span class="timerReadout" id="stopwatchReadout">${formatMMSS(stopwatchSeconds)} elapsed (paused)</span><button id="resumeStopwatch">Resume timer</button></div>`;
+  }
+  return `<div class="timerRow"><button id="startStopwatch">Start session timer</button><span class="hint">Tracks total time automatically and prompts rest between sets.</span></div>`;
+}
 function renderToday(){
   const el = document.getElementById("view-today");
   if(!activeDayId){ buildActiveSession(nextDayId()); return; }
@@ -584,15 +709,17 @@ function renderToday(){
     });
     html += `</select></div>`;
     html += `<div><label>Date</label><input type="date" id="sessDate" value="${activeSession.date}"></div>`;
-    html += `<div><label>Duration (min)</label><input type="number" id="sessDuration" value="${activeSession.durationMin}"></div>`;
+    html += `<div><label>Duration (min)</label><input type="number" id="sessDuration" value="${activeSession.durationMin}" ${stopwatchRunning?"readonly":""}></div>`;
     html += `</div>`;
+    html += stopwatchRow();
   } else {
     html += `<div class="row" style="align-items:flex-end;">`;
     html += `<div><label>Today's plan</label><p style="margin:0; padding-top:8px; font-weight:500;">${activeTitle}</p><p class="hint">Picked from your least-recently-worked, most-recovered muscle groups. Weights carry forward from your last session for each move.</p></div>`;
     html += `<div><label>Date</label><input type="date" id="sessDate" value="${activeSession.date}"></div>`;
-    html += `<div><label>Duration (min)</label><input type="number" id="sessDuration" value="${activeSession.durationMin}"></div>`;
+    html += `<div><label>Duration (min)</label><input type="number" id="sessDuration" value="${activeSession.durationMin}" ${stopwatchRunning?"readonly":""}></div>`;
     html += `</div>`;
     html += `<div style="margin-top:10px;"><button id="regenBtn">Regenerate</button></div>`;
+    html += stopwatchRow();
   }
   if(isConditioningToday){
     html += `<div style="margin-top:12px;"><button id="openPacer">Open breathing pacer</button> <span class="hint">Use between rounds — talk test: back off if you can't speak in short sentences.</span></div>`;
@@ -641,24 +768,43 @@ function renderToday(){
   document.getElementById("notesInput").addEventListener("change", e=>{ activeSession.notes = e.target.value; });
   const pacerBtn = document.getElementById("openPacer");
   if(pacerBtn) pacerBtn.addEventListener("click", startPacer);
+  const startBtn = document.getElementById("startStopwatch");
+  if(startBtn) startBtn.addEventListener("click", startStopwatch);
+  const resumeBtn = document.getElementById("resumeStopwatch");
+  if(resumeBtn) resumeBtn.addEventListener("click", startStopwatch);
 
   el.querySelectorAll(".setline:not(.head)").forEach(row=>{
     const exi = parseInt(row.dataset.exi,10), seti = parseInt(row.dataset.seti,10);
     row.querySelector(".weightInput").addEventListener("change", e=>{ activeSession.exercises[exi].sets[seti].weight = parseFloat(e.target.value)||0; });
     row.querySelector(".repsInput").addEventListener("change", e=>{ activeSession.exercises[exi].sets[seti].reps = parseInt(e.target.value,10)||0; });
-    row.querySelector(".doneCheck").addEventListener("change", e=>{ activeSession.exercises[exi].sets[seti].completed = e.target.checked; });
+    row.querySelector(".doneCheck").addEventListener("change", e=>{
+      activeSession.exercises[exi].sets[seti].completed = e.target.checked;
+      if(e.target.checked){
+        const exName = activeSession.exercises[exi].name;
+        startRestTimer(exName, getRestSeconds(exName, isConditioningToday));
+      }
+    });
   });
 
   document.getElementById("saveSession").addEventListener("click", ()=>{
+    clearRestTimer();
+    let durationMsg = "";
+    if(stopwatchRunning || stopwatchSeconds > 0){
+      stopStopwatch();
+      activeSession.durationMin = Math.max(1, Math.round(stopwatchSeconds/60));
+      durationMsg = " Total time: " + formatMMSS(stopwatchSeconds) + ".";
+    }
     STATE.sessions.push(JSON.parse(JSON.stringify(activeSession)));
     const notes = checkProgression(activeDayId, activeSession.exercises);
     saveState();
+    showBanner("Session saved." + durationMsg, false);
     const noteEl = document.getElementById("progressionNote");
     if(notes.length){
       noteEl.innerHTML = `<div class="card"><strong>Progression suggested</strong><ul>` + notes.map(n=>`<li>${n}</li>`).join("") + `</ul></div>`;
     } else {
       noteEl.innerHTML = `<p class="hint">Session saved.</p>`;
     }
+    resetStopwatch();
     activeDayId = null;
     setTimeout(()=>{
       if(activeMode==="auto"){ buildAutoSession(); } else { buildActiveSession(nextDayId()); }
